@@ -416,8 +416,12 @@
       width: 100%;
       height: 100%;
       border: 0;
-      display: block;
+      display: none;
       background: var(--panel-bg);
+    }
+
+    .tool-frame.active {
+      display: block;
     }
 
     .sidebar-backdrop {
@@ -608,9 +612,7 @@
       </div>
     </header>
 
-    <section class="workspace-body">
-      <iframe class="tool-frame" id="toolFrame" title="工具内容"></iframe>
-    </section>
+    <section class="workspace-body" id="workspaceBody"></section>
   </main>
 
   <script>
@@ -748,7 +750,7 @@
     const searchClear = document.getElementById('searchClear');
     const workspaceTitle = document.getElementById('workspaceTitle');
     const workspaceSubtitle = document.getElementById('workspaceSubtitle');
-    const toolFrame = document.getElementById('toolFrame');
+    const workspaceBody = document.getElementById('workspaceBody');
     const reloadTool = document.getElementById('reloadTool');
     const openNewWindow = document.getElementById('openNewWindow');
     const themeToggle = document.getElementById('themeToggle');
@@ -824,17 +826,214 @@
       return decodeURIComponent(location.hash.replace(/^#\/?/, ''));
     }
 
+    // 每个工具使用独立且常驻的 iframe：切换工具时只做显示/隐藏，
+    // 不再修改 src，因此子页面里的输入内容和状态不会因切换而丢失。
+    const toolFrames = new Map();
+
+    // ---------- 刷新后保留输入（sessionStorage） ----------
+    // 以工具 id 为维度，把子页面中的表单值和滚动位置保存到 sessionStorage；
+    // 整页刷新后 iframe 重新创建时，再按相同的元素定位规则恢复。
+    function toolStateKey(toolId) {
+      return `toolbox-tool-state:${toolId}`;
+    }
+
+    function readToolState(toolId) {
+      try {
+        const raw = sessionStorage.getItem(toolStateKey(toolId));
+        return raw ? JSON.parse(raw) : null;
+      } catch (error) {
+        return null;
+      }
+    }
+
+    function writeToolState(toolId, state) {
+      try {
+        sessionStorage.setItem(toolStateKey(toolId), JSON.stringify(state));
+      } catch (error) {
+        // 隐私模式等场景下 sessionStorage 可能不可用，忽略即可
+      }
+    }
+
+    function clearToolState(toolId) {
+      try {
+        sessionStorage.removeItem(toolStateKey(toolId));
+      } catch (error) {
+        // 忽略
+      }
+    }
+
+    function shouldSkipField(element) {
+      if (element.tagName !== 'INPUT') return false;
+      const type = (element.type || 'text').toLowerCase();
+      return ['file', 'hidden', 'button', 'submit', 'reset', 'image', 'password'].includes(type);
+    }
+
+    // 优先使用 id（兼容重复 id），其次使用 tag.class，最后退化为 tag + 序号
+    function fieldKey(element, doc) {
+      if (element.id) {
+        const sameId = doc.querySelectorAll(`[id="${element.id.replace(/"/g, '\\"')}"]`);
+        const index = Array.prototype.indexOf.call(sameId, element);
+        return index > 0 ? `#${element.id}@${index}` : `#${element.id}`;
+      }
+
+      const tag = element.tagName.toLowerCase();
+      const className = typeof element.className === 'string'
+        ? element.className.trim().split(/\s+/).filter(Boolean)
+        : [];
+      const selector = className.length
+        ? `${tag}.${className.map(cls => (window.CSS && CSS.escape ? CSS.escape(cls) : cls)).join('.')}`
+        : tag;
+      const same = doc.querySelectorAll(selector);
+      const index = Array.prototype.indexOf.call(same, element);
+      return `${selector}@${index}`;
+    }
+
+    function findFieldByKey(key, doc) {
+      const at = key.lastIndexOf('@');
+      const selector = at === -1 ? key : key.slice(0, at);
+      const index = at === -1 ? 0 : Number(key.slice(at + 1));
+      const idMatch = selector.match(/^#(.+)$/);
+      const list = idMatch
+        ? doc.querySelectorAll(`[id="${idMatch[1].replace(/"/g, '\\"')}"]`)
+        : doc.querySelectorAll(selector);
+      return list[index] || null;
+    }
+
+    function saveToolState(frame, tool) {
+      const doc = frame.contentDocument;
+      if (!doc || !doc.body) return;
+
+      const fields = {};
+      doc.querySelectorAll('input, textarea, select, [contenteditable="true"]').forEach(element => {
+        if (shouldSkipField(element)) return;
+
+        const key = fieldKey(element, doc);
+        if (!key) return;
+
+        if (element.isContentEditable) {
+          fields[key] = { type: 'html', value: element.innerHTML };
+        } else if (element.type === 'checkbox' || element.type === 'radio') {
+          fields[key] = { type: 'checked', value: element.checked };
+        } else if (element.tagName === 'SELECT' && element.multiple) {
+          fields[key] = {
+            type: 'multi',
+            value: Array.from(element.selectedOptions).map(option => option.value)
+          };
+        } else {
+          fields[key] = { type: 'value', value: element.value };
+        }
+      });
+
+      const scroller = doc.scrollingElement || doc.documentElement;
+      writeToolState(tool.id, {
+        fields,
+        scroll: { top: scroller.scrollTop, left: scroller.scrollLeft }
+      });
+    }
+
+    function applyFieldValue(element, data) {
+      if (data.type === 'html' && element.isContentEditable) {
+        element.innerHTML = data.value;
+        element.dispatchEvent(new Event('input', { bubbles: true }));
+        return;
+      }
+
+      if (data.type === 'checked') {
+        element.checked = Boolean(data.value);
+        element.dispatchEvent(new Event('change', { bubbles: true }));
+        return;
+      }
+
+      if (data.type === 'multi' && element.tagName === 'SELECT') {
+        Array.from(element.options).forEach(option => {
+          option.selected = Array.isArray(data.value) && data.value.includes(option.value);
+        });
+      } else {
+        element.value = data.value == null ? '' : data.value;
+      }
+
+      // 触发页面自身的监听逻辑（部分工具监听 input/change/keyup）
+      element.dispatchEvent(new Event('input', { bubbles: true }));
+      element.dispatchEvent(new Event('change', { bubbles: true }));
+      element.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
+    }
+
+    function restoreToolState(frame, tool) {
+      const state = readToolState(tool.id);
+      const doc = frame.contentDocument;
+      if (!state || !doc) return;
+
+      Object.keys(state.fields || {}).forEach(key => {
+        const element = findFieldByKey(key, doc);
+        if (element) applyFieldValue(element, state.fields[key]);
+      });
+
+      if (state.scroll && doc.scrollingElement) {
+        doc.scrollingElement.scrollTop = state.scroll.top || 0;
+        doc.scrollingElement.scrollLeft = state.scroll.left || 0;
+      }
+    }
+
+    const stateSaveTimers = new Map();
+
+    function scheduleToolStateSave(frame, tool) {
+      clearTimeout(stateSaveTimers.get(tool.id));
+      stateSaveTimers.set(tool.id, setTimeout(() => {
+        stateSaveTimers.delete(tool.id);
+        saveToolState(frame, tool);
+      }, 200));
+    }
+
+    function attachToolStateCapture(frame, tool) {
+      const doc = frame.contentDocument;
+      if (!doc || doc.toolboxStateCaptureBound) return;
+
+      doc.toolboxStateCaptureBound = true;
+      const handler = () => scheduleToolStateSave(frame, tool);
+      doc.addEventListener('input', handler, true);
+      doc.addEventListener('change', handler, true);
+    }
+
+    function flushToolStates() {
+      toolFrames.forEach((frame, toolId) => {
+        const tool = tools.find(item => item.id === toolId);
+        if (tool) saveToolState(frame, tool);
+      });
+    }
+
+    function getToolFrame(tool) {
+      let frame = toolFrames.get(tool.id);
+
+      if (!frame) {
+        frame = document.createElement('iframe');
+        frame.className = 'tool-frame';
+        frame.title = tool.name;
+        frame.dataset.toolId = tool.id;
+
+        frame.addEventListener('load', () => {
+          attachToolStateCapture(frame, tool);
+          restoreToolState(frame, tool);
+        });
+
+        frame.src = tool.path;
+        workspaceBody.appendChild(frame);
+        toolFrames.set(tool.id, frame);
+      }
+
+      return frame;
+    }
+
     function applyToolSelection(tool) {
       activeTool = tool;
       document.title = `${tool.name} · 工具箱`;
       workspaceTitle.textContent = tool.name;
       workspaceSubtitle.textContent = tool.description;
-      toolFrame.title = tool.name;
 
-      if (toolFrame.dataset.currentPath !== tool.path) {
-        toolFrame.dataset.currentPath = tool.path;
-        toolFrame.src = tool.path;
-      }
+      getToolFrame(tool);
+
+      toolFrames.forEach((frame, toolId) => {
+        frame.classList.toggle('active', toolId === tool.id);
+      });
 
       sidebarNav.querySelectorAll('.nav-item').forEach(navItem => {
         const isActive = navItem.dataset.toolId === tool.id;
@@ -933,11 +1132,23 @@
     });
 
     reloadTool.addEventListener('click', () => {
-      toolFrame.src = activeTool.path;
+      const frame = toolFrames.get(activeTool.id);
+
+      if (frame) {
+        // 重载表示主动重置当前工具，先清掉已保存的输入状态
+        clearToolState(activeTool.id);
+        frame.src = activeTool.path;
+      }
     });
 
     openNewWindow.addEventListener('click', () => {
       window.open(activeTool.path, '_blank', 'noopener');
+    });
+
+    // 刷新/关闭页面前兜底保存一次，避免最后一次输入尚未落盘
+    window.addEventListener('pagehide', flushToolStates);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushToolStates();
     });
 
     document.addEventListener('keydown', event => {
