@@ -8,6 +8,8 @@ Tool 是一个纯静态、无后端服务的在线工具箱。项目以 `index.h
 
 - [JSON 格式化](./json/JSONFormat/index.html)：JSON 校验、格式化、压缩以及 JSON 与 XML 互转。
 - [JSON 快速格式化](./json/jsonformat.html)：轻量版 JSON 解析、验证与格式化。
+- [JSON 排序](./json/jsonsort.html)：按键名升序 / 降序深度重排 JSON 结构，便于对比与查找字段。
+- [JSON 清理](./json/jsonclean.html)：去除空值、空数组与空对象，脱敏手机号、身份证等敏感信息，并生成清理报告。
 - [时间戳转换](./toolbox/timestamp.html)：时间戳与日期互转，并计算时间间隔。
 - [进制转换](./common/radix-converter.html)：支持 2~36 进制数字互转。
 - [Mermaid 编辑器](./common/mermaid-editor.html)：实时编辑并渲染 Mermaid 图表。

@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>JSON 清理</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f5f6f8;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 40px 20px;
+  }
+  .container {
+    width: 100%;
+    max-width: 1200px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+    padding: 28px 32px 24px;
+  }
+  h1 {
+    font-size: 20px;
+    color: #333;
+  }
+  .subtitle {
+    margin-top: 6px;
+    font-size: 13px;
+    color: #909399;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  button {
+    min-height: 40px;
+    padding: 8px 18px;
+    border: 1px solid #dcdfe6;
+    border-radius: 6px;
+    background: #fff;
+    color: #606266;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    touch-action: manipulation;
+  }
+  button:hover {
+    border-color: #409eff;
+    color: #409eff;
+  }
+  button.primary {
+    background: #409eff;
+    border-color: #409eff;
+    color: #fff;
+  }
+  button.primary:hover {
+    background: #66b1ff;
+    border-color: #66b1ff;
+  }
+  .options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 22px;
+    margin-top: 16px;
+    padding: 12px 16px;
+    background: #f5f7fa;
+    border-radius: 8px;
+  }
+  .option {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: #606266;
+    cursor: pointer;
+    user-select: none;
+  }
+  .option input {
+    accent-color: #409eff;
+    cursor: pointer;
+  }
+  .panes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 16px;
+  }
+  .pane-title {
+    margin-bottom: 6px;
+    font-size: 13px;
+    color: #909399;
+  }
+  textarea {
+    width: 100%;
+    min-height: 380px;
+    padding: 12px 14px;
+    border: 1px solid #dcdfe6;
+    border-radius: 8px;
+    background: #fff;
+    color: #333;
+    font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
+    font-size: 13px;
+    line-height: 1.7;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.2s;
+    white-space: pre;
+    overflow: auto;
+  }
+  textarea:focus {
+    border-color: #409eff;
+  }
+  textarea[readonly] {
+    background: #fafafa;
+  }
+  .message {
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .message.success {
+    background: #f0f9eb;
+    border: 1px solid #e1f3d8;
+    color: #67c23a;
+  }
+  .message.error {
+    background: #fef0f0;
+    border: 1px solid #fde2e2;
+    color: #f56c6c;
+  }
+  .report {
+    margin-top: 16px;
+    border: 1px solid #ebeef5;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .report-title {
+    padding: 8px 16px;
+    background: #f5f7fa;
+    border-bottom: 1px solid #ebeef5;
+    font-size: 13px;
+    font-weight: 600;
+    color: #333;
+  }
+  .report-body {
+    padding: 12px 16px;
+    font-size: 13px;
+    line-height: 1.9;
+    color: #606266;
+  }
+  .report-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px;
+  }
+  .report-row b {
+    color: #333;
+  }
+  .num-before {
+    color: #409eff;
+  }
+  .num-after {
+    color: #67c23a;
+  }
+  .num-danger {
+    color: #f56c6c;
+  }
+  .report-muted {
+    font-size: 12px;
+    color: #909399;
+  }
+  .removed-list {
+    margin: 6px 0 0 20px;
+    padding: 0;
+    font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
+    font-size: 12px;
+    color: #909399;
+    word-break: break-all;
+  }
+  .hint {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px dashed #ebeef5;
+    font-size: 12px;
+    line-height: 1.9;
+    color: #909399;
+  }
+  .hint b {
+    color: #606266;
+    font-weight: 600;
+  }
+
+  @media (max-width: 900px) {
+    body {
+      padding: 20px 12px;
+      padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    }
+    .container {
+      padding: 20px 16px;
+      border-radius: 10px;
+    }
+    .panes {
+      grid-template-columns: 1fr;
+    }
+    textarea {
+      min-height: 240px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>JSON 清理</h1>
+  <p class="subtitle">去除空值、空数组、空对象，脱敏敏感信息，可选字段名排序</p>
+
+  <div class="toolbar">
+    <button type="button" id="cleanBtn" class="primary">🧹 一键清理</button>
+    <button type="button" id="sampleBtn">示例</button>
+    <button type="button" id="clearBtn">清空</button>
+    <button type="button" id="copyBtn">复制结果</button>
+    <button type="button" id="downloadBtn">下载 .json</button>
+  </div>
+
+  <div class="options" id="optionBox">
+    <label class="option"><input type="checkbox" id="optRemoveNull">去除 null / 空字符串</label>
+    <label class="option"><input type="checkbox" id="optRemoveEmptyArray">去除空数组</label>
+    <label class="option"><input type="checkbox" id="optRemoveEmptyObject">去除空对象</label>
+    <label class="option"><input type="checkbox" id="optCascade">级联清理（清理后变空的容器一并删除）</label>
+    <label class="option"><input type="checkbox" id="optArrayItems">同时清理数组元素</label>
+    <label class="option"><input type="checkbox" id="optMask">脱敏敏感信息</label>
+    <label class="option"><input type="checkbox" id="optSort">字段名排序</label>
+  </div>
+
+  <div class="panes">
+    <section>
+      <div class="pane-title">输入 JSON</div>
+      <textarea id="jsonInput" spellcheck="false" placeholder="在此粘贴 JSON 字符串，Ctrl / Cmd + Enter 清理"></textarea>
+    </section>
+    <section>
+      <div class="pane-title">清理结果</div>
+      <textarea id="jsonOutput" spellcheck="false" readonly placeholder="点击「一键清理」生成结果"></textarea>
+    </section>
+  </div>
+
+  <div id="message" class="message" hidden></div>
+
+  <div id="reportCard" class="report" hidden>
+    <div class="report-title">清理报告</div>
+    <div id="reportBody" class="report-body"></div>
+  </div>
+
+  <p class="hint">
+    <b>清理规则</b><br>
+    1. 空值：仅删除 <code>null</code> 和空字符串 <code>""</code>；<code>0</code>、<code>false</code>、纯空格字符串都会保留。<br>
+    2. 空容器：空数组 <code>[]</code>、空对象 <code>{}</code> 默认直接删除；勾选「级联清理」后，因本次清理而变空的数组和对象也会一并删除。<br>
+    3. 数组：默认「同时清理数组元素」，数组内的 null、空字符串、空数组、空对象同样会被移除；取消勾选则只清理对象内部的字段。<br>
+    4. 脱敏：手机号 <code>138****5678</code>、身份证 <code>110101********1234</code>、银行卡 <code>6222********1234</code>、邮箱 <code>zh***@example.com</code>；字段名含 password / token / secret / apiKey 等时，其字符串值整体替换为 <code>******</code>。<br>
+    5. 排序：与「JSON 排序」工具保持一致，按字符编码顺序排列（区分大小写），只对对象字段生效，不改变数组顺序。<br>
+    <b>说明</b>：所有处理都在当前浏览器内完成，不会上传任何数据。
+  </p>
+</div>
+
+<script>
+  (function () {
+    'use strict';
+
+    var inputEl = document.getElementById('jsonInput');
+    var outputEl = document.getElementById('jsonOutput');
+    var messageEl = document.getElementById('message');
+    var reportCard = document.getElementById('reportCard');
+    var reportBody = document.getElementById('reportBody');
+
+    var MASK = '******';
+
+    var SAMPLE = {
+      name: '张三',
+      age: null,
+      phone: '13812345678',
+      email: 'zhangsan@example.com',
+      idCard: '11010119900307867X',
+      bankCard: '6222021234567890123',
+      password: 'abc123456',
+      tags: [],
+      address: {
+        street: '',
+        city: '北京'
+      }
+    };
+
+    // 默认配置：前四项开启，脱敏与排序默认关闭
+    var options = {
+      removeNull: true,
+      removeEmptyArray: true,
+      removeEmptyObject: true,
+      cascade: true,
+      arrayItems: true,
+      mask: false,
+      sortKeys: false
+    };
+
+    var optionMap = {
+      optRemoveNull: 'removeNull',
+      optRemoveEmptyArray: 'removeEmptyArray',
+      optRemoveEmptyObject: 'removeEmptyObject',
+      optCascade: 'cascade',
+      optArrayItems: 'arrayItems',
+      optMask: 'mask',
+      optSort: 'sortKeys'
+    };
+
+    Object.keys(optionMap).forEach(function (id) {
+      var el = document.getElementById(id);
+      var key = optionMap[id];
+      el.checked = options[key];
+      el.addEventListener('change', function () {
+        options[key] = el.checked;
+      });
+    });
+
+    var SENSITIVE_KEY = /(pass(word|wd)?|pwd|token|secret|api[-_]?key|access[-_]?key|authorization|cookie|session[-_]?id)/i;
+
+    function isEmptyValue(value) {
+      return value === null || value === '';
+    }
+
+    function isEmptyArray(value) {
+      return Array.isArray(value) && value.length === 0;
+    }
+
+    function isEmptyObject(value) {
+      return !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 0;
+    }
+
+    // 原始值本身是否应该被删除
+    function shouldDrop(value, opts) {
+      if (opts.removeNull && isEmptyValue(value)) return true;
+      if (opts.removeEmptyArray && isEmptyArray(value)) return true;
+      if (opts.removeEmptyObject && isEmptyObject(value)) return true;
+      return false;
+    }
+
+    // 清理后是否变成了空容器（用于级联删除）
+    function becameEmpty(value, opts) {
+      return (opts.removeEmptyArray && isEmptyArray(value)) || (opts.removeEmptyObject && isEmptyObject(value));
+    }
+
+    function maskString(text) {
+      var value = text;
+
+      // 手机号：11 位，保留前 3 后 4
+      value = value.replace(/(^|[^\d])(1[3-9]\d{9})(?=$|[^0-9])/g, function (match, prefix, phone) {
+        return prefix + phone.slice(0, 3) + '****' + phone.slice(7);
+      });
+
+      // 身份证：18 位，保留前 6 后 4
+      value = value.replace(/(^|[^\d])(\d{6})(\d{8})(\d{3})([0-9Xx])(?=$|[^0-9])/g, function (match, prefix, head, middle, tail, last) {
+        return prefix + head + '********' + tail + last;
+      });
+
+      // 银行卡：16~19 位，保留前 4 后 4
+      value = value.replace(/(^|[^\d])(\d{4})(\d{8,11})(\d{4})(?=$|[^0-9])/g, function (match, prefix, head, middle, tail) {
+        return prefix + head + '********' + tail;
+      });
+
+      // 邮箱：保留本地部分前 2 位
+      value = value.replace(/([\w.+-]{2})[\w.+-]*(@[\w-]+(?:\.[\w-]+)+)/g, '$1***$2');
+
+      return value;
+    }
+
+    /**
+     * 递归清理 JSON。
+     * @param {*} value      当前值
+     * @param {Object} opts  配置
+     * @param {string} path  当前路径，如 a.b[0].c
+     * @param {Array} removed 被移除字段的路径收集器
+     */
+    function cleanJson(value, opts, path, removed) {
+      var childPath;
+      var i;
+      var keys;
+      var key;
+      var raw;
+      var cleaned;
+      var result;
+      var list;
+
+      // 字符串：按需脱敏
+      if (typeof value === 'string') {
+        return opts.mask ? maskString(value) : value;
+      }
+
+      // 数组
+      if (Array.isArray(value)) {
+        list = [];
+        for (i = 0; i < value.length; i++) {
+          childPath = path + '[' + i + ']';
+          raw = value[i];
+
+          if (opts.arrayItems && shouldDrop(raw, opts)) {
+            removed.push(childPath);
+            continue;
+          }
+
+          cleaned = cleanJson(raw, opts, childPath, removed);
+
+          if (opts.arrayItems && opts.cascade && becameEmpty(cleaned, opts)) {
+            removed.push(childPath);
+            continue;
+          }
+
+          list.push(cleaned);
+        }
+        return list;
+      }
+
+      // 对象
+      if (value && typeof value === 'object') {
+        keys = Object.keys(value);
+        if (opts.sortKeys) {
+          keys.sort();
+        }
+
+        // 无原型对象，避免 "__proto__" 这类键名写入原型而丢失
+        result = Object.create(null);
+
+        for (i = 0; i < keys.length; i++) {
+          key = keys[i];
+          childPath = path ? path + '.' + key : key;
+          raw = value[key];
+
+          if (shouldDrop(raw, opts)) {
+            removed.push(childPath);
+            continue;
+          }
+
+          // 敏感字段：整值替换
+          if (opts.mask && SENSITIVE_KEY.test(key) && (typeof raw === 'string' || typeof raw === 'number') && raw !== '') {
+            result[key] = MASK;
+            continue;
+          }
+
+          cleaned = cleanJson(raw, opts, childPath, removed);
+
+          if (opts.cascade && becameEmpty(cleaned, opts)) {
+            removed.push(childPath);
+            continue;
+          }
+
+          result[key] = cleaned;
+        }
+
+        return result;
+      }
+
+      // 其他标量原样返回
+      return value;
+    }
+
+    function countFields(value) {
+      var total = 0;
+      var keys;
+      var i;
+
+      if (Array.isArray(value)) {
+        for (i = 0; i < value.length; i++) {
+          total += countFields(value[i]);
+        }
+        return total;
+      }
+
+      if (value && typeof value === 'object') {
+        keys = Object.keys(value);
+        total = keys.length;
+        for (i = 0; i < keys.length; i++) {
+          total += countFields(value[keys[i]]);
+        }
+      }
+
+      return total;
+    }
+
+    function formatError(error, raw) {
+      var message = error && error.message ? error.message : String(error);
+      var match = message.match(/position\s+(\d+)/i);
+      if (!match) {
+        return 'JSON 解析失败：' + message;
+      }
+      var pos = Number(match[1]);
+      var before = raw.slice(0, pos);
+      var line = before.split('\n').length;
+      var col = pos - before.lastIndexOf('\n');
+      return 'JSON 解析失败（第 ' + line + ' 行，第 ' + col + ' 列）：' + message;
+    }
+
+    function showMessage(text, type) {
+      messageEl.textContent = text;
+      messageEl.className = 'message ' + type;
+      messageEl.hidden = false;
+    }
+
+    function hideMessage() {
+      messageEl.hidden = true;
+      messageEl.textContent = '';
+    }
+
+    function appendStatRow(label, before, after) {
+      var row = document.createElement('div');
+      row.className = 'report-row';
+
+      var labelEl = document.createElement('b');
+      labelEl.textContent = label + '：';
+
+      var beforeEl = document.createElement('span');
+      beforeEl.className = 'num-before';
+      beforeEl.textContent = String(before);
+
+      var arrowEl = document.createElement('span');
+      arrowEl.textContent = ' → ';
+
+      var afterEl = document.createElement('span');
+      afterEl.className = 'num-after';
+      afterEl.textContent = String(after);
+
+      var diffEl = document.createElement('span');
+      diffEl.className = 'report-muted';
+      var diff = before - after;
+      var percent = before === 0 ? 0 : ((diff / before) * 100).toFixed(1);
+      diffEl.textContent = diff === 0 ? '无变化' : '减少 ' + diff + '（' + percent + '%）';
+
+      row.append(labelEl, beforeEl, arrowEl, afterEl, diffEl);
+      reportBody.appendChild(row);
+    }
+
+    function renderReport(report) {
+      reportBody.textContent = '';
+
+      appendStatRow('字段数', report.beforeFields, report.afterFields);
+      appendStatRow('字符数（压缩后）', report.beforeChars, report.afterChars);
+
+      var removedRow = document.createElement('div');
+      removedRow.className = 'report-row';
+
+      var removedLabel = document.createElement('b');
+      removedLabel.textContent = '被移除字段：';
+
+      var removedCount = document.createElement('span');
+      removedCount.className = 'num-danger';
+      removedCount.textContent = String(report.removed.length);
+
+      removedRow.append(removedLabel, removedCount);
+      if (report.removed.length === 0) {
+        var emptyTip = document.createElement('span');
+        emptyTip.className = 'report-muted';
+        emptyTip.textContent = '没有字段被移除';
+        removedRow.appendChild(emptyTip);
+      }
+      reportBody.appendChild(removedRow);
+
+      if (report.removed.length > 0) {
+        var list = document.createElement('ul');
+        list.className = 'removed-list';
+        report.removed.forEach(function (item) {
+          var li = document.createElement('li');
+          li.textContent = item;
+          list.appendChild(li);
+        });
+        reportBody.appendChild(list);
+      }
+
+      reportCard.hidden = false;
+    }
+
+    function hideReport() {
+      reportCard.hidden = true;
+      reportBody.textContent = '';
+    }
+
+    function run() {
+      var raw = inputEl.value.trim();
+      hideMessage();
+      hideReport();
+
+      if (!raw) {
+        showMessage('请先输入 JSON 内容', 'error');
+        inputEl.focus();
+        return;
+      }
+
+      var data;
+      try {
+        data = JSON.parse(raw);
+      } catch (error) {
+        showMessage(formatError(error, raw), 'error');
+        return;
+      }
+
+      var removed = [];
+      var cleaned = cleanJson(data, options, '', removed);
+
+      outputEl.value = JSON.stringify(cleaned, null, 2);
+
+      renderReport({
+        beforeFields: countFields(data),
+        afterFields: countFields(cleaned),
+        beforeChars: JSON.stringify(data).length,
+        afterChars: JSON.stringify(cleaned).length,
+        removed: removed
+      });
+
+      showMessage('清理完成，移除 ' + removed.length + ' 个字段', 'success');
+    }
+
+    function copyText(text, done) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done, function () {
+          fallbackCopy(text);
+          done();
+        });
+        return;
+      }
+      fallbackCopy(text);
+      done();
+    }
+
+    function fallbackCopy(text) {
+      var holder = document.createElement('textarea');
+      holder.value = text;
+      holder.setAttribute('readonly', '');
+      holder.style.position = 'fixed';
+      holder.style.left = '-9999px';
+      document.body.appendChild(holder);
+      holder.select();
+      try {
+        document.execCommand('copy');
+      } catch (error) {
+        // 忽略，交由调用方提示
+      }
+      document.body.removeChild(holder);
+    }
+
+    document.getElementById('cleanBtn').addEventListener('click', run);
+
+    document.getElementById('sampleBtn').addEventListener('click', function () {
+      inputEl.value = JSON.stringify(SAMPLE, null, 2);
+      run();
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', function () {
+      inputEl.value = '';
+      outputEl.value = '';
+      hideMessage();
+      hideReport();
+      inputEl.focus();
+    });
+
+    document.getElementById('copyBtn').addEventListener('click', function () {
+      if (!outputEl.value) {
+        showMessage('没有可复制的清理结果', 'error');
+        return;
+      }
+      copyText(outputEl.value, function () {
+        showMessage('复制成功', 'success');
+      });
+    });
+
+    document.getElementById('downloadBtn').addEventListener('click', function () {
+      if (!outputEl.value) {
+        showMessage('没有可下载的清理结果', 'error');
+        return;
+      }
+      var blob = new Blob([outputEl.value], { type: 'application/json;charset=utf-8' });
+      var link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'json-cleaned.json';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(link.href);
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+        event.preventDefault();
+        run();
+      }
+    });
+  })();
+</script>
+</body>
+</html>

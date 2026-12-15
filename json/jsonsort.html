@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>JSON 排序</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f5f6f8;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 40px 20px;
+  }
+  .container {
+    width: 100%;
+    max-width: 1200px;
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+    padding: 28px 32px 24px;
+  }
+  h1 {
+    font-size: 20px;
+    color: #333;
+  }
+  .subtitle {
+    margin-top: 6px;
+    font-size: 13px;
+    color: #909399;
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  button {
+    min-height: 40px;
+    padding: 8px 18px;
+    border: 1px solid #dcdfe6;
+    border-radius: 6px;
+    background: #fff;
+    color: #606266;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    touch-action: manipulation;
+  }
+  button:hover {
+    border-color: #409eff;
+    color: #409eff;
+  }
+  button.primary {
+    background: #409eff;
+    border-color: #409eff;
+    color: #fff;
+  }
+  button.primary:hover {
+    background: #66b1ff;
+    border-color: #66b1ff;
+  }
+  .option {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    font-size: 13px;
+    color: #606266;
+    cursor: pointer;
+    user-select: none;
+  }
+  .option input {
+    accent-color: #409eff;
+    cursor: pointer;
+  }
+  .panes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 14px;
+  }
+  .pane-title {
+    margin-bottom: 6px;
+    font-size: 13px;
+    color: #909399;
+  }
+  textarea {
+    width: 100%;
+    min-height: 420px;
+    padding: 12px 14px;
+    border: 1px solid #dcdfe6;
+    border-radius: 8px;
+    background: #fff;
+    color: #333;
+    font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
+    font-size: 13px;
+    line-height: 1.7;
+    resize: vertical;
+    outline: none;
+    transition: border-color 0.2s;
+    white-space: pre;
+    overflow: auto;
+  }
+  textarea:focus {
+    border-color: #409eff;
+  }
+  textarea[readonly] {
+    background: #fafafa;
+  }
+  .message {
+    margin-top: 12px;
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .message.success {
+    background: #f0f9eb;
+    border: 1px solid #e1f3d8;
+    color: #67c23a;
+  }
+  .message.error {
+    background: #fef0f0;
+    border: 1px solid #fde2e2;
+    color: #f56c6c;
+  }
+  .hint {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px dashed #ebeef5;
+    font-size: 12px;
+    line-height: 1.9;
+    color: #909399;
+  }
+  .hint b {
+    color: #606266;
+    font-weight: 600;
+  }
+
+  @media (max-width: 900px) {
+    body {
+      padding: 20px 12px;
+      padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    }
+    .container {
+      padding: 20px 16px;
+      border-radius: 10px;
+    }
+    .panes {
+      grid-template-columns: 1fr;
+    }
+    textarea {
+      min-height: 260px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>JSON 排序</h1>
+  <p class="subtitle">按键名升序 / 降序深度重排 JSON 结构，便于对比、查找字段</p>
+
+  <div class="toolbar">
+    <button type="button" id="sortAsc" class="primary">↑ 升序</button>
+    <button type="button" id="sortDesc" class="primary">↓ 降序</button>
+    <button type="button" id="copyBtn">复制结果</button>
+    <button type="button" id="downloadBtn">下载 .json</button>
+    <button type="button" id="sampleBtn">示例</button>
+    <button type="button" id="clearBtn">清空</button>
+  </div>
+
+  <label class="option">
+    <input type="checkbox" id="numericSort">
+    纯数字数组按数值排序
+  </label>
+
+  <div class="panes">
+    <section>
+      <div class="pane-title">输入 JSON</div>
+      <textarea id="jsonInput" spellcheck="false" placeholder="在此粘贴 JSON 字符串，Ctrl / Cmd + Enter 升序，Shift + Ctrl / Cmd + Enter 降序"></textarea>
+    </section>
+    <section>
+      <div class="pane-title">排序结果</div>
+      <textarea id="jsonOutput" spellcheck="false" readonly placeholder="点击「升序」或「降序」生成结果"></textarea>
+    </section>
+  </div>
+
+  <div id="message" class="message" hidden></div>
+
+  <p class="hint">
+    <b>排序规则</b><br>
+    1. 对象：收集所有键名后按字典序排列（区分大小写，大写字母在小写之前，中文按 Unicode 码点排在英文之后），再按新顺序重建对象，并对每个键的值递归处理，嵌套对象逐层生效。<br>
+    2. 数组：首元素为字符串或数字时，整个数组参与排序（降序为升序结果反转）；首元素为对象时保持数组原顺序，只排序每个元素内部的键。<br>
+    3. 标量（字符串、数字、布尔、null）原样返回；输出统一格式化为 2 空格缩进。<br>
+    <b>提示</b>：数字数组默认按字符串比较（如 10 排在 2 之前），勾选上方选项可改为数值排序。
+  </p>
+</div>
+
+<script>
+  (function () {
+    var inputEl = document.getElementById('jsonInput');
+    var outputEl = document.getElementById('jsonOutput');
+    var messageEl = document.getElementById('message');
+    var numericSortEl = document.getElementById('numericSort');
+
+    var SAMPLE = {
+      array: [3, 1, 2],
+      boolean: true,
+      "null": null,
+      number: 123,
+      object: { c: 'd', a: 'b' },
+      string: 'Hello World'
+    };
+
+    function tagOf(value) {
+      return Object.prototype.toString.call(value);
+    }
+
+    /**
+     * 核心：按键名深度排序 JSON。
+     * @param {Object|Array|*} value     待处理数据
+     * @param {boolean} ascending        true 升序，false 降序
+     * @param {boolean} numericArraySort 纯数字数组是否按数值排序
+     */
+    function sortJson(value, ascending, numericArraySort) {
+      var type = tagOf(value);
+
+      // 1) 对象：键名排序后重建，值递归处理
+      if (type === '[object Object]') {
+        var keys = [];
+        for (var key in value) {
+          keys.push(key);
+        }
+        keys.sort();
+        if (!ascending) {
+          keys.reverse();
+        }
+        // 使用无原型对象，避免 "__proto__" 这类键名被写入原型而丢失
+        var result = Object.create(null);
+        for (var i = 0; i < keys.length; i++) {
+          result[keys[i]] = sortJson(value[keys[i]], ascending, numericArraySort);
+        }
+        return result;
+      }
+
+      // 2) 数组：首元素为字符串/数字时整体排序，否则保持顺序只递归内部
+      if (type === '[object Array]') {
+        var firstType = tagOf(value[0]);
+        if (firstType === '[object String]' || firstType === '[object Number]') {
+          var list = value.slice();
+          var allNumbers = numericArraySort && list.every(function (item) {
+            return typeof item === 'number' && isFinite(item);
+          });
+          list.sort(allNumbers ? function (a, b) { return a - b; } : undefined);
+          if (!ascending) {
+            list.reverse();
+          }
+          return list;
+        }
+        return value.map(function (item) {
+          return sortJson(item, ascending, numericArraySort);
+        });
+      }
+
+      // 3) 标量原样返回
+      return value;
+    }
+
+    function countStats(value, stats) {
+      if (Array.isArray(value)) {
+        for (var i = 0; i < value.length; i++) {
+          countStats(value[i], stats);
+        }
+        return;
+      }
+      if (value && typeof value === 'object') {
+        stats.objects += 1;
+        var keys = Object.keys(value);
+        stats.keys += keys.length;
+        for (var j = 0; j < keys.length; j++) {
+          countStats(value[keys[j]], stats);
+        }
+      }
+    }
+
+    function showMessage(text, type) {
+      messageEl.textContent = text;
+      messageEl.className = 'message ' + type;
+      messageEl.hidden = false;
+    }
+
+    function hideMessage() {
+      messageEl.hidden = true;
+      messageEl.textContent = '';
+    }
+
+    function formatError(error, raw) {
+      var message = error && error.message ? error.message : String(error);
+      var match = message.match(/position\s+(\d+)/i);
+      if (!match) {
+        return 'JSON 解析失败：' + message;
+      }
+      var pos = Number(match[1]);
+      var before = raw.slice(0, pos);
+      var line = before.split('\n').length;
+      var col = pos - before.lastIndexOf('\n');
+      return 'JSON 解析失败（第 ' + line + ' 行，第 ' + col + ' 列）：' + message;
+    }
+
+    function run(ascending) {
+      var raw = inputEl.value.trim();
+      hideMessage();
+
+      if (!raw) {
+        showMessage('请先输入 JSON 内容', 'error');
+        inputEl.focus();
+        return;
+      }
+
+      var data;
+      try {
+        data = JSON.parse(raw);
+      } catch (error) {
+        showMessage(formatError(error, raw), 'error');
+        return;
+      }
+
+      var sorted = sortJson(data, ascending, numericSortEl.checked);
+      outputEl.value = JSON.stringify(sorted, null, 2);
+
+      var stats = { objects: 0, keys: 0 };
+      countStats(sorted, stats);
+      showMessage('已按' + (ascending ? '升序' : '降序') + '排列 ' + stats.keys + ' 个键（共 ' + stats.objects + ' 个对象）', 'success');
+    }
+
+    function copyText(text, done) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done, function () {
+          fallbackCopy(text);
+          done();
+        });
+        return;
+      }
+      fallbackCopy(text);
+      done();
+    }
+
+    function fallbackCopy(text) {
+      var holder = document.createElement('textarea');
+      holder.value = text;
+      holder.setAttribute('readonly', '');
+      holder.style.position = 'fixed';
+      holder.style.left = '-9999px';
+      document.body.appendChild(holder);
+      holder.select();
+      try {
+        document.execCommand('copy');
+      } catch (error) {
+        // 忽略，交由调用方提示
+      }
+      document.body.removeChild(holder);
+    }
+
+    document.getElementById('sortAsc').addEventListener('click', function () {
+      run(true);
+    });
+
+    document.getElementById('sortDesc').addEventListener('click', function () {
+      run(false);
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', function () {
+      inputEl.value = '';
+      outputEl.value = '';
+      hideMessage();
+      inputEl.focus();
+    });
+
+    document.getElementById('sampleBtn').addEventListener('click', function () {
+      inputEl.value = JSON.stringify(SAMPLE, null, 2);
+      run(true);
+    });
+
+    document.getElementById('copyBtn').addEventListener('click', function () {
+      if (!outputEl.value) {
+        showMessage('没有可复制的排序结果', 'error');
+        return;
+      }
+      copyText(outputEl.value, function () {
+        showMessage('复制成功', 'success');
+      });
+    });
+
+    document.getElementById('downloadBtn').addEventListener('click', function () {
+      if (!outputEl.value) {
+        showMessage('没有可下载的排序结果', 'error');
+        return;
+      }
+      var blob = new Blob([outputEl.value], { type: 'application/json;charset=utf-8' });
+      var link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'json-sorted.json';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(link.href);
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+        event.preventDefault();
+        run(!event.shiftKey);
+      }
+    });
+  })();
+</script>
+</body>
+</html>
