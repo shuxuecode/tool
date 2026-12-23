@@ -13,6 +13,7 @@ Tool 是一个纯静态、无后端服务的在线工具箱。项目以 `index.h
 - [时间戳转换](./toolbox/timestamp.html)：时间戳与日期互转，并计算时间间隔。
 - [进制转换](./common/radix-converter.html)：支持 2~36 进制数字互转。
 - [Mermaid 编辑器](./common/mermaid-editor.html)：实时编辑并渲染 Mermaid 图表。
+- [代码对比合并](./common/code-compare.html)：纯原生 JS 实现的代码差异对比，支持行内差异高亮、逐块双向合并、差异导航与同步滚动，无外部依赖。
 
 ### 笔记与待办
 
