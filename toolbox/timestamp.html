@@ -1,250 +1,537 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="zh-CN">
 <head>
-    <meta charset="utf-8" />
-    <title>时间戳转换</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>时间戳转换</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f4f7fb;
+      --panel: #fff;
+      --border: #e0e7f1;
+      --field: #ccd7e6;
+      --text: #172b4d;
+      --muted: #5b6f8b;
+      --accent: #245cc8;
+      --soft: #eaf2ff;
+      --tint: #f3f7fe;
+      --error: #be3030;
+    }
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --page: #101724;
+      --panel: #1a2432;
+      --border: #2c394c;
+      --field: #44546b;
+      --text: #edf2f7;
+      --muted: #abbcd4;
+      --accent: #96bcff;
+      --soft: #273f63;
+      --tint: #202f45;
+      --error: #ff9797;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--text);
+      background: var(--page);
+      font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main { max-width: 1040px; margin: auto; padding: clamp(16px, 2.6vw, 32px); }
+    svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    button, input, select {
+      border: none;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      padding: 0;
+    }
+    button, select { cursor: pointer; }
+    button, .icon, .picker {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      color: var(--muted);
+    }
+    button:hover, .picker:hover, .icon, .action { background: var(--soft); color: var(--accent); }
+    :focus-visible, .picker:focus-within { outline: 2px solid currentColor; outline-offset: 1px; }
+    button:disabled { opacity: .4; cursor: default; background: transparent; }
+    .number, input, #iso { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+    header, section {
+      border-radius: 16px;
+      box-shadow: 0 4px 16px rgba(26, 53, 101, .04);
+    }
+    header {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      padding: 24px 3.5%;
+      gap: 5%;
+      color: white;
+      background: linear-gradient(112deg, #183f99, #225ac7 52%, #3379ea);
+    }
+    .dial { position: absolute; z-index: -1; right: 0; top: 50%; transform: translateY(-50%); width: 40%; height: 100%; stroke-width: 1; }
+    .live { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 500; }
+    .live::before { content: ""; width: 8px; height: 8px; background: #58f1be; box-shadow: 0 0 0 4px #58f1be24; border-radius: 50%; }
+    #zone { font-size: 12px; color: #d4e6ff; }
+    #clock { font-size: clamp(34px, 5vw, 46px); line-height: 1.3; font-weight: 600; letter-spacing: 1px; margin: 4px 0; }
+    .stamps { border-left: 1px solid #ffffff40; padding-left: 5%; }
+    .stamps > div { display: flex; align-items: center; gap: 10px; }
+    .stamps > div + div { margin-top: 6px; }
+    .stamps span { width: 80px; color: #dbeaff; font-size: 13px; }
+    .stamps .number { flex: 1; font-size: 18px; letter-spacing: .3px; }
+    .stamps button { color: #fff; background: #ffffff17; min-width: 30px; height: 30px; border: 1px solid #ffffff26; }
+    .stamps button:hover { background: #ffffff38; }
+    .stamps svg { width: 16px; height: 16px; }
 
-    <style>
-        table, tr, td {
-            border: 1px solid #ccc;
-        }
-    </style>
+    section { margin-top: 18px; padding: 21px 26px 24px; background: var(--panel); border: 1px solid var(--border); }
+    .heading, .summary, .result, .total { display: flex; align-items: center; }
+    .heading, .summary { justify-content: space-between; gap: 12px; }
+    h1, h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 18px; font-weight: 600; }
+    .icon svg { width: 21px; height: 21px; }
+    .action { padding: 0 12px; font-weight: 500; font-size: 13px; }
+    .action:hover { color: white; background: #245cc8; }
+    .action svg, #reset svg { width: 16px; height: 16px; }
+    #reset { padding: 0 9px; font-size: 13px; }
+    .fields { display: grid; grid-template-columns: minmax(0, 1fr) 60px minmax(0, 1fr); margin: 18px 0; }
+    label { display: inline-block; font-weight: 500; margin-bottom: 8px; }
+    #weekday { color: var(--accent); font-size: 13px; margin-left: 8px; }
+    .link { align-self: start; justify-self: center; margin-top: 41px; color: var(--accent); width: 24px; height: 24px; }
+    .control {
+      display: flex;
+      align-items: center;
+      color: var(--text);
+      height: 48px;
+      padding: 0 6px 0 14px;
+      border: 1px solid var(--field);
+      border-radius: 9px;
+    }
+    .control:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--soft); }
+    .control:has([aria-invalid="true"]) { border-color: var(--error); }
+    input[type="text"] { width: 100%; min-width: 0; font-size: 16px; outline: none; }
+    input::placeholder { color: var(--muted); font-size: 14px; }
+    select { color: var(--muted); font-size: 13px; padding: 3px; }
+    #timestamp_input { order: -1; }
+    #time_unit { border-left: 1px solid var(--border); margin: 0 4px; padding-left: 8px; }
+    .picker { position: relative; overflow: hidden; }
+    .picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .picker input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; }
+    .error { font-size: 13px; color: var(--error); margin-top: 6px; }
+    .error:empty { display: none; }
+    .result, .summary { border-radius: 9px; padding: 9px 14px; background: var(--tint); color: var(--muted); }
+    .result { gap: 12px; }
+    #iso { color: var(--text); overflow-wrap: anywhere; }
+    .result button { margin-left: auto; }
+    .summary { padding-block: 13px; flex-wrap: wrap; }
+    #duration { margin-left: 10px; color: var(--text); display: inline-block; }
+    #duration b { color: var(--accent); font-size: 21px; margin: 0 4px; font-weight: 600; }
+    .total { gap: 6px; }
+    #amount { color: var(--text); overflow-wrap: anywhere; }
+    #totalUnit { color: var(--accent); font-size: 14px; }
+    #notice {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 9px 18px;
+      border-radius: 9px;
+      color: var(--panel);
+      background: var(--text);
+      box-shadow: 0 4px 20px #0002;
+    }
+    #notice:empty { display: none; }
+    @media (max-width: 840px) {
+      .fields { grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr); }
+      section { padding: 18px; }
+      .control { padding-left: 10px; }
+      input[type="text"] { font-size: 15px; }
+      .stamps span { width: 68px; }
+      .stamps .number { font-size: 16px; }
+      .dial { right: -3%; }
+    }
+    @media (max-width: 710px) {
+      .fields { grid-template-columns: 1fr; gap: 14px; margin: 15px 0; }
+      .link { display: none; }
+      .dial { display: none; }
+      header { justify-content: space-evenly; }
+      .summary { gap: 6px; }
+    }
+    @media (max-width: 560px) {
+      main { padding: 12px; }
+      header { display: block; padding: 18px 20px 12px; }
+      .dial { display: block; height: 130px; width: 54%; top: 64px; right: -5%; }
+      .stamps { border: 0; border-top: 1px solid #ffffff40; margin-top: 14px; padding: 10px 0 0; }
+      .stamps span { flex: 1; }
+      .stamps .number { flex: none; }
+      .stamps > div + div { margin-top: 2px; }
+      section { padding: 16px; margin-top: 12px; }
+      h1, h2 { gap: 7px; font-size: 16px; }
+      .action { padding: 0 8px; }
+      .result, .summary { padding: 8px 10px; font-size: 13px; }
+      .result { gap: 5px; }
+      .result > span:first-child { white-space: nowrap; }
+      #duration { margin-left: 3px; }
+      #duration b { font-size: 18px; margin: 0 2px; }
+      .total { width: 100%; border-top: 1px solid var(--border); padding-top: 6px; }
+      .total button { margin-left: auto; }
+      input[type="text"] { font-size: 16px; }
+    }
+    @media (max-width: 389px) {
+      .dial { height: 112px; top: 60px; right: -6%; }
+      header, section { padding-inline: 12px; }
+      h1, h2 { font-size: 15px; }
+      .heading { gap: 4px; }
+      .action { padding: 0 5px; font-size: 12px; }
+      .action svg { display: none; }
+      .control { padding: 0 3px 0 8px; }
+      .control button, .picker, .result button { min-width: 30px; }
+      input[type="text"] { font-size: 14px; }
+      .result { font-size: 12px; padding-inline: 7px; }
+      .icon { min-width: 26px; height: 26px; }
+      .icon svg { width: 17px; height: 17px; }
+    }
+  </style>
 </head>
-
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <g id="copy"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></g>
+      <g id="calendar"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 14h1m4 0h1m-6 3h1"/></g>
+      <path id="arrows" d="M3 8h18l-4-4m4 12H3l4 4"/>
+    </defs>
+  </svg>
+  <main>
+    <header>
+      <svg class="dial" viewBox="0 0 360 170" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="glass" x2=".8" y2="1">
+            <stop stop-color="#fff" stop-opacity=".24"/>
+            <stop offset="1" stop-color="#74bbff" stop-opacity=".06"/>
+          </linearGradient>
+        </defs>
+        <g transform="translate(232 85)">
+          <g stroke-opacity=".18">
+            <circle r="80"/><circle r="104"/><circle r="140"/>
+            <ellipse rx="216" ry="58" transform="rotate(-24)" stroke-dasharray="3 5"/>
+            <ellipse rx="245" ry="75" transform="rotate(19)"/>
+          </g>
+          <g fill="#bfe7ff" stroke="none">
+            <circle cx="-98" cy="-35" r="3"/><circle cx="89" cy="54" r="3.5"/>
+            <circle cx="-139" cy="17" r="2"/><circle cx="72" cy="-35" r="2"/>
+          </g>
+          <circle r="64" fill="url(#glass)" stroke-opacity=".55"/>
+          <circle r="59" stroke-opacity=".28"/>
+          <circle r="53" stroke-opacity=".65" stroke-width="3" stroke-linecap="butt" stroke-dasharray="1 4.55"/>
+          <circle r="51" stroke-width="7" stroke-linecap="butt" stroke-dasharray="1.8 24.904"/>
+          <path id="hours" d="M0 0V-27" stroke-width="5"/>
+          <path id="minutes" d="M0 0V-40" stroke-width="3.5"/>
+          <path id="seconds" d="M0 10V-44" stroke="#7fffe2" stroke-width="1.6"/>
+          <circle r="4" fill="white" stroke="none"/>
+        </g>
+      </svg>
+      <div>
+        <div class="live">当前时间 <span id="zone"></span></div>
+        <div id="clock"></div>
+        <div id="today"></div>
+      </div>
+      <div class="stamps">
+        <div><span>秒时间戳</span><strong class="number" id="nowS"></strong><button data-copy="nowS" aria-label="复制秒时间戳"></button></div>
+        <div><span>毫秒时间戳</span><strong class="number" id="nowMs"></strong><button data-copy="nowMs" aria-label="复制毫秒时间戳"></button></div>
+      </div>
+    </header>
 
-    <code>
-        实时显示当前时间戳
-        常用的几个功能
-            计算日期相差
-            推算多天后是几天
-            输入天，得到星期几
-        使用日历插件 todo
-    </code>
+    <section>
+      <div class="heading">
+        <h1><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#arrows"/></svg></span>时间戳与日期互转</h1>
+        <button class="action" id="useNow">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          填入当前时间
+        </button>
+      </div>
+      <div class="fields">
+        <div>
+          <label for="timestamp_input">Unix 时间戳</label>
+          <div class="control">
+            <select id="time_unit" aria-label="时间戳单位">
+              <option value="auto">自动</option>
+              <option value="ms">毫秒 (ms)</option>
+              <option value="s">秒 (s)</option>
+            </select>
+            <input id="timestamp_input" type="text" placeholder="输入时间戳" autocomplete="off" aria-describedby="stampError">
+            <button data-copy="timestamp_input" aria-label="复制时间戳"></button>
+          </div>
+          <div id="stampError" class="error" role="alert"></div>
+        </div>
+        <svg class="link" viewBox="0 0 24 24" aria-hidden="true"><use href="#arrows"/></svg>
+        <div>
+          <label for="datetime_input">本地日期时间</label><span id="weekday"></span>
+          <div class="control">
+            <input id="datetime_input" type="text" placeholder="YYYY-MM-DD HH:mm:ss" autocomplete="off" aria-describedby="dateError">
+            <button data-copy="datetime_input" aria-label="复制本地日期时间"></button>
+          </div>
+          <div id="dateError" class="error" role="alert"></div>
+        </div>
+      </div>
+      <div class="result">
+        <span>UTC</span><span id="iso"></span>
+        <button data-copy="iso" aria-label="复制 UTC 时间"></button>
+      </div>
+    </section>
 
+    <section>
+      <div class="heading">
+        <h2><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14M5 21h14M7 3v3c0 3 5 4 5 6s-5 3-5 6v3M17 3v3c0 3-5 4-5 6s5 3 5 6v3M8 18h8"/></svg></span>时间间隔计算</h2>
+        <button id="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>重置</button>
+      </div>
+      <div class="fields">
+        <div>
+          <label for="startDate">开始时间</label>
+          <div class="control"><input id="startDate" type="text" placeholder="YYYY-MM-DD HH:mm:ss" autocomplete="off" aria-describedby="startError"></div>
+          <div id="startError" class="error" role="alert"></div>
+        </div>
+        <svg class="link" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-6-6 6 6-6 6"/></svg>
+        <div>
+          <label for="endDate">结束时间</label>
+          <div class="control"><input id="endDate" type="text" placeholder="YYYY-MM-DD HH:mm:ss" autocomplete="off" aria-describedby="endError"></div>
+          <div id="endError" class="error" role="alert"></div>
+        </div>
+      </div>
+      <div class="summary" aria-live="polite">
+        <div>相差<span id="duration"></span></div>
+        <div class="total">
+          共 <span id="amount"></span>
+          <select id="totalUnit" aria-label="时间间隔单位">
+            <option value="86400000">天</option>
+            <option value="3600000">小时</option>
+            <option value="60000">分钟</option>
+            <option value="1000" selected>秒</option>
+            <option value="1">毫秒</option>
+          </select>
+          <button data-copy="amount" aria-label="复制间隔数值"></button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div role="status" id="notice"></div>
+  <script>
+    const $ = id => document.getElementById(id);
+    const stamp = $('timestamp_input');
+    const unit = $('time_unit');
+    const localDate = $('datetime_input');
+    const start = $('startDate');
+    const end = $('endDate');
+    const pad = n => String(n).padStart(2, '0');
+    const weekday = date => '星期' + '日一二三四五六'[date.getDay()];
 
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem('toolbox-theme') || 'light';
+    } catch {
+      // 直接打开文件时，浏览器可能禁用本地存储。
+    }
+    window.addEventListener('storage', event => {
+      if (event.key === 'toolbox-theme') document.documentElement.dataset.theme = event.newValue;
+    });
 
-    <h2>时间戳</h2>
-    <div>
-        <label>时间戳</label>
-        <input id="timestamp_now" readonly />
-        <!-- <button onclick="convert()">转换></button> -->
+    function formatDate(date) {
+      const day = [String(date.getFullYear()).padStart(4, '0'), pad(date.getMonth() + 1), pad(date.getDate())];
+      const time = [date.getHours(), date.getMinutes(), date.getSeconds()].map(pad);
+      const ms = date.getMilliseconds();
+      return day.join('-') + ' ' + time.join(':') + (ms ? '.' + String(ms).padStart(3, '0') : '');
+    }
 
-        <button id="target" data-clipboard-action="copy" data-clipboard-target="#timestamp_now">复制到剪切板</button>
+    function tick() {
+      const now = new Date();
+      const offset = -now.getTimezoneOffset();
+      $('zone').textContent = 'UTC' + (offset < 0 ? '-' : '+') + pad(Math.floor(Math.abs(offset) / 60)) + ':' + pad(Math.abs(offset) % 60);
+      $('clock').textContent = formatDate(now).slice(11, 19);
+      $('today').textContent = now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日　' + weekday(now);
+      $('nowS').textContent = Math.floor(now.getTime() / 1000);
+      $('nowMs').textContent = now.getTime();
+      const minutes = now.getMinutes() + now.getSeconds() / 60;
+      $('hours').setAttribute('transform', 'rotate(' + (now.getHours() * 30 + minutes / 2) + ')');
+      $('minutes').setAttribute('transform', 'rotate(' + minutes * 6 + ')');
+      $('seconds').setAttribute('transform', 'rotate(' + now.getSeconds() * 6 + ')');
+    }
 
-        <input id="timestamp_date_now" readonly />
-    </div>
+    function validate(input, valid, message) {
+      const invalid = input.value.trim() !== '' && !valid;
+      input.setAttribute('aria-invalid', invalid);
+      $(input.getAttribute('aria-describedby')).textContent = invalid ? message : '';
+    }
 
-    <h2>时间戳转换</h2>
-    <div>
-        <label>时间戳</label>
-        <input id="timestamp_input" />
-        <select id="time_unit">
-            <option value="ms">毫秒(ms)</option>
-            <option value="s">秒(s)</option>
-        </select>
-        <button onclick="convert()">转换></button>
-        <input id="datetime_input" />
-    </div>
-
-
-    <h2>间隔时间计算</h2>
-    <div>
-        <label>开始时间</label>
-        <input id="startDate" type="text" 
-                onClick="WdatePicker({el:this, isShowWeek:true, dateFmt:'yyyy-MM-dd HH:mm:ss', hmsMenuCfg:{H: [1, 6], m: [2, 6], s: [2, 6]}})" />
-        <img onclick="WdatePicker({el:'startDate'})" src="../My97DatePicker/skin/datePicker.gif" width="16" height="22"
-            align="absmiddle">
-
-        <br />
-
-
-        <label>结束时间</label>
-        <input id="endDate" type="text" 
-                onClick="WdatePicker({el:this, isShowWeek:true, dateFmt:'yyyy-MM-dd HH:mm:ss', hmsMenuCfg:{H: [1, 6], m: [2, 6], s: [2, 6]}})" />
-        <img onclick="WdatePicker({el:'endDate'})" src="../My97DatePicker/skin/datePicker.gif" width="16" height="22"
-            align="absmiddle">
-
-        <br />
-
-        <button onclick="calculateTime()">计算两个时间差</button>
-        <table border="1">
-            <tr>
-                <td>两个时间相差</td>
-                <td id="dayHourMinuteSecondId">0天0时0分0秒</td>
-            </tr>
-            <tr>
-                <td>按天计算相差</td>
-                <td id="dayId">0天</td>
-            </tr>
-            <tr>
-                <td>按时计算相差</td>
-                <td id="hourId">0时</td>
-            </tr>
-            <tr>
-                <td>按分计算相差</td>
-                <td id="minuteId">0分</td>
-            </tr>
-            <tr>
-                <td>按秒计算相差</td>
-                <td id="secondId">0秒</td>
-            </tr>
-        </table>
-
-        <input id="datetime_diff" />
-    </div>
-
-
-    <h2>间隔时间计算</h2>
-    <div>
-        <label>开始时间</label>
-        <input id="startDate" type="text" onClick="WdatePicker({el:this})" />
-        <img onclick="WdatePicker({el:'startDate'})" src="../My97DatePicker/skin/datePicker.gif" width="16" height="22"
-            align="absmiddle">
-
-        <br />
-
-        <label>结束时间</label>
-        <input id="endDate" type="text" onClick="WdatePicker({el:this})" />
-        <img onclick="WdatePicker({el:'endDate'})" src="../My97DatePicker/skin/datePicker.gif" width="16" height="22"
-            align="absmiddle">
-
-        <br />
-
-        <label>选择单位</label>
-        <select id="time_unit">
-            <option value="ms">天(day)</option>
-            <option value="s">小时(hour)</option>
-        </select>
-        <button onclick="betweenDates()">计算</button>
-        <input id="datetime_diff" />
-    </div>
-
-
-
-    <script type="text/javascript" src="./js/jquery.min.js"></script>
-
-    <script type="text/javascript" src="./js/clipboard.min.js"></script>
-
-    <script type="text/javascript" src="../My97DatePicker/WdatePicker.js"></script>
-
-    <script>
-
-
-        setInterval(showNow, 1000);
-
-        function showNow() {
-            let now = new Date()
-            document.getElementById("timestamp_now").value = now.getTime()
-            document.getElementById("timestamp_date_now").value = now.Format("yyyy-MM-dd hh:mm:ss")
+    // 纯日期也按本地零点解析。回读每个字段，拒绝 2 月 30 日等自动进位的日期。
+    function parseLocal(input) {
+      const match = input.value.trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?)?$/);
+      let date = null;
+      if (match) {
+        const [, year, month, day, hour = 0, minute = 0, second = 0, fraction = ''] = match;
+        const value = new Date(0);
+        value.setFullYear(+year, month - 1, +day);
+        value.setHours(+hour, +minute, +second, Number(fraction.padEnd(3, '0')));
+        if (value.getFullYear() === +year && value.getMonth() === month - 1 && value.getDate() === +day &&
+            value.getHours() === +hour && value.getMinutes() === +minute && value.getSeconds() === +second) {
+          date = value;
         }
+      }
+      validate(input, date, '请输入有效日期，如 2026-01-01 12:30:00');
+      return date;
+    }
 
-        var clipboard = new Clipboard('#target')
-        clipboard.on('success', function (e) {
-            
-            // console.info('Action:', e.action);
-            // console.info('Text:', e.text);
-            // console.info('Trigger:', e.trigger);
+    // 自动模式按整数部分位数识别，早期的短毫秒时间戳可手动指定单位。
+    function stampUnit(value) {
+      if (unit.value !== 'auto') return unit.value;
+      return Math.abs(Number(value)) < 1e10 ? 's' : 'ms';
+    }
 
-            e.clearSelection();
+    let converted = null;
+    function showConversion(date) {
+      converted = date;
+      unit.options[0].textContent = unit.value === 'auto' && date ? '自动 (' + stampUnit(stamp.value) + ')' : '自动';
+      $('weekday').textContent = date ? weekday(date) : '';
+      $('iso').textContent = date ? date.toISOString() : '—';
+      document.querySelector('[data-copy="timestamp_input"]').disabled = !date;
+      document.querySelector('[data-copy="datetime_input"]').disabled = !date;
+      document.querySelector('[data-copy="iso"]').disabled = !date;
+    }
 
-            alert('复制成功')
-        });
-    </script>
+    function fromStamp() {
+      const value = stamp.value.trim();
+      const seconds = stampUnit(value) === 's';
+      const valid = seconds ? /^-?\d+(\.\d{1,3})?$/.test(value) : /^-?\d+$/.test(value);
+      const date = new Date(seconds ? Math.round(Number(value) * 1000) : Number(value));
+      const result = valid && date.getFullYear() >= 0 && date.getFullYear() <= 9999 ? date : null;
+      validate(stamp, result, '请输入有效的秒或毫秒时间戳，年份范围为 0000–9999');
+      localDate.value = result ? formatDate(result) : '';
+      validate(localDate, true);
+      showConversion(result);
+    }
 
-    <script>
-        function convert() {
-            var timestamp = document.getElementById("timestamp_input").value;
+    function fromDate(date) {
+      const ms = date?.getTime();
+      stamp.value = date ? String(stampUnit(ms) === 's' ? ms / 1000 : ms) : '';
+      validate(stamp, true);
+      showConversion(date);
+    }
 
-            timestamp = parseInt(timestamp)
+    function fillNow() {
+      localDate.value = formatDate(new Date());
+      localDate.dispatchEvent(new Event('input', { bubbles: true }));
+    }
 
-            if (!isNaN(timestamp)) {
-                var unit = document.getElementById("time_unit").value
-                if (unit === "ms") {
-                    timestamp = timestamp
-                } else if (unit === "s") {
-                    timestamp = timestamp * 1000
-                }
-                var date = new Date(timestamp);
+    stamp.addEventListener('input', fromStamp);
+    localDate.addEventListener('input', () => {
+      // 工具箱先恢复单位和时间戳，再回填日期。不要用相同的日期改写原始时间戳。
+      if (stamp.value && localDate.value === (converted ? formatDate(converted) : '')) return;
+      fromDate(parseLocal(localDate));
+    });
+    unit.addEventListener('change', () => {
+      if (converted) fromDate(converted);
+      else if (stamp.value) fromStamp();
+    });
+    $('useNow').addEventListener('click', fillNow);
 
-                document.getElementById("datetime_input").value = date.Format("yyyy-MM-dd hh:mm:ss")
-            }
+    function updateInterval() {
+      const first = parseLocal(start);
+      const last = parseLocal(end);
+      const valid = first && last;
+      document.querySelector('[data-copy="amount"]').disabled = !valid;
+      if (!valid) {
+        $('duration').textContent = $('amount').textContent = '—';
+        return;
+      }
 
+      const diff = Math.abs(last - first);
+      const parts = [
+        [Math.floor(diff / 86400000), '天'],
+        [Math.floor(diff / 3600000) % 24, '小时'],
+        [Math.floor(diff / 60000) % 60, '分'],
+        [diff % 60000 / 1000, '秒']
+      ];
+      $('duration').replaceChildren();
+      for (const [number, label] of parts) {
+        const value = document.createElement('b');
+        value.textContent = number;
+        $('duration').append(value, label);
+      }
+      $('amount').textContent = (diff / Number($('totalUnit').value)).toLocaleString('zh-CN', { maximumFractionDigits: 8 });
+    }
+
+    function resetInterval() {
+      const now = new Date();
+      now.setMilliseconds(0);
+      end.value = formatDate(now);
+      now.setHours(0, 0, 0, 0);
+      start.value = formatDate(now);
+      $('totalUnit').value = '1000';
+      start.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    start.addEventListener('input', updateInterval);
+    end.addEventListener('input', updateInterval);
+    $('totalUnit').addEventListener('change', updateInterval);
+    $('reset').addEventListener('click', resetInterval);
+
+    // 保留可直接粘贴的文本框，日历按钮使用浏览器原生选择器。
+    for (const field of [localDate, start, end]) {
+      const picker = document.createElement('span');
+      picker.className = 'picker';
+      picker.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#calendar"/></svg><input type="datetime-local" step="1">';
+      const input = picker.querySelector('input');
+      input.setAttribute('aria-label', '选择' + field.labels[0].textContent);
+      input.addEventListener('focus', () => {
+        const date = parseLocal(field);
+        input.value = date ? formatDate(date).slice(0, 19).replace(' ', 'T') : '';
+      });
+      input.addEventListener('change', event => {
+        // 工具箱刷新时会依次回填所有 input，以可见文本框的值为准。
+        if (!event.isTrusted) return;
+        field.value = input.value.replace('T', ' ');
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      field.after(picker);
+    }
+
+    let noticeTimer;
+    for (const button of document.querySelectorAll('[data-copy]')) {
+      button.title = button.getAttribute('aria-label');
+      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#copy"/></svg>';
+      button.addEventListener('click', async () => {
+        const source = $(button.dataset.copy);
+        const value = source.value ?? source.textContent.replaceAll(',', '');
+        try {
+          if (navigator.clipboard) {
+            await navigator.clipboard.writeText(value);
+          } else {
+            const temp = document.createElement('textarea');
+            temp.value = value;
+            document.body.append(temp);
+            temp.select();
+            const copied = document.execCommand('copy');
+            temp.remove();
+            button.focus();
+            if (!copied) throw new Error();
+          }
+          $('notice').textContent = '已复制';
+        } catch {
+          $('notice').textContent = '复制失败，请手动复制';
         }
+        clearTimeout(noticeTimer);
+        noticeTimer = setTimeout(() => $('notice').textContent = '', 1600);
+      });
+    }
 
-
-
-        function betweenDates() {
-            var startDate = document.getElementById("startDate").value;
-            var endDate = document.getElementById("endDate").value;
-
-            startDate = new Date(startDate)
-            endDate = new Date(endDate)
-
-            // 获取两个日期对象之间的毫秒数差值  
-            var diff = Math.abs(endDate.getTime() - startDate.getTime());
-
-            // 将毫秒数转换为天数  
-            var days = Math.ceil(diff / (1000 * 60 * 60 * 24)); // 1000 毫秒/秒 * 60 秒/分钟 * 60 分钟/小时 * 24 小时/天  
-
-            document.getElementById("datetime_diff").value = days
-        }
-        
-
-    </script>
-    <script>
-        function calculateTime() {
-            var startDate = document.getElementById("startDate").value;
-            var endDate = document.getElementById("endDate").value;
-
-            startDate = new Date(startDate)
-            endDate = new Date(endDate)
-
-            // 获取两个日期对象之间的毫秒数差值  
-            var diff = Math.abs(endDate.getTime() - startDate.getTime());
-
-            // 将毫秒数转换为天数  
-            var days = Math.ceil(diff / (1000 * 60 * 60 * 24)); // 1000 毫秒/秒 * 60 秒/分钟 * 60 分钟/小时 * 24 小时/天  
-
-            var hours = Math.ceil(diff / (1000 * 60 * 60)); // 1000 毫秒/秒 * 60 秒/分钟 * 60 分钟/小时  
-            
-            var minutes = Math.ceil(diff / (1000 * 60)); // 1000 毫秒/秒 * 60 秒/分钟
-            var seconds = Math.ceil(diff / (1000)); // 1000 毫秒/秒
-
-            document.getElementById("dayId").innerHTML = days + "天"
-            document.getElementById("hourId").innerHTML = hours + "时"
-            document.getElementById("minuteId").innerHTML = minutes + "分"
-            document.getElementById("secondId").innerHTML = seconds + "秒"
-            document.getElementById("dayHourMinuteSecondId").innerHTML = days + "0天0时0分0秒"
-
-            // todo
-        }
-
-    </script>
-    <script>
-        //  对Date的扩展，将 Date 转化为指定格式的String
-        //  月(M)、日(d)、小时(h)、分(m)、秒(s)、季度(q) 可以用 1-2 个占位符， 
-        //  年(y)可以用 1-4 个占位符，毫秒(S)只能用 1 个占位符(是 1-3 位的数字) 
-        //  例子： 
-        //  (new Date()).Format("yyyy-MM-dd hh:mm:ss.S") ==> 2006-07-02 08:09:04.423 
-        //  (new Date()).Format("yyyy-M-d h:m:s.S")      ==> 2006-7-2 8:9:4.18 
-        Date.prototype.Format = function (fmt) {  // author: meizz 
-            var o = {
-                "M+": this.getMonth() + 1,  // 月份 
-                "d+": this.getDate(),  // 日 
-                "h+": this.getHours(),  // 小时 
-                "m+": this.getMinutes(),  // 分 
-                "s+": this.getSeconds(),  // 秒 
-                "q+": Math.floor((this.getMonth() + 3) / 3),  // 季度 
-                "S": this.getMilliseconds()  // 毫秒 
-            };
-            if (/(y+)/.test(fmt)) fmt = fmt.replace(RegExp.$1, (this.getFullYear() + "").substr(4 - RegExp.$1.length));
-            for (var k in o)
-                if (new RegExp("(" + k + ")").test(fmt)) fmt = fmt.replace(RegExp.$1, (RegExp.$1.length == 1) ? (o[k]) : (("00" + o[k]).substr(("" + o[k]).length)));
-            return fmt;
-        }
-    </script>
+    tick();
+    setInterval(tick, 1000);
+    fillNow();
+    resetInterval();
+  </script>
 </body>
-
 </html>
